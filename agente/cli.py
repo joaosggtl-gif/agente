@@ -55,6 +55,11 @@ def main() -> None:
         help=f"VOR threshold in days (default: {DEFAULT_VOR_DAYS})",
     )
     parser.add_argument(
+        "--auto-assign",
+        action="store_true",
+        help="Auto-assign vans to all IN drivers before consolidation",
+    )
+    parser.add_argument(
         "--output-dir",
         type=str,
         default=None,
@@ -88,6 +93,32 @@ def main() -> None:
     # Normal run
     target = args.date or date.today()
     output_dir = args.output_dir or OUTPUT_DIR
+
+    # Auto-assign (writes to DB before consolidation reads it)
+    if args.auto_assign:
+        from agente.engine.auto_assigner import auto_assign
+
+        try:
+            aa_result = auto_assign(target, vor_days=args.vor_days)
+        except (FileNotFoundError, ValueError) as e:
+            print(f"\nAuto-assign error: {e}", file=sys.stderr)
+            sys.exit(1)
+
+        print(f"\n  Auto-Assign for {aa_result.date}")
+        print(f"  IN drivers: {aa_result.total_in_drivers}  |  "
+              f"Available vans: {aa_result.total_available_vans}  |  "
+              f"Assigned: {aa_result.total_assigned}")
+        if aa_result.auto_registered_count:
+            print(f"  Auto-registered drivers: {aa_result.auto_registered_count}")
+        print()
+        if aa_result.assigned:
+            print(f"  {'#':<4} {'Van':<12} {'Driver':<30} {'Emp ID':<12} {'Note'}")
+            print(f"  {'─'*4} {'─'*12} {'─'*30} {'─'*12} {'─'*10}")
+            for i, pair in enumerate(aa_result.assigned, 1):
+                note = "auto-reg" if pair.auto_registered else ""
+                print(f"  {i:<4} {pair.van_code:<12} {pair.driver_name:<30} "
+                      f"{pair.driver_employee_id:<12} {note}")
+            print()
 
     try:
         result = consolidate(target, vor_days=args.vor_days)
