@@ -1,0 +1,9 @@
+[project]
+name = "agente"
+version = "1.0.0"
+description = "DSP Orchestrator – consolidates Van List, Daily Scale and Fleet Control into validated assignments"
+requires-python = ">=3.10"
+# Zero external dependencies – stdlib only
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
