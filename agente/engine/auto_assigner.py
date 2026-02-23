@@ -165,8 +165,8 @@ def auto_assign(
                 break
 
             conn.execute(
-                "INSERT INTO daily_assignments (assignment_date, van_id, driver_id, notes) "
-                "VALUES (?, ?, ?, ?)",
+                "INSERT INTO daily_assignments (assignment_date, van_id, driver_id, notes, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))",
                 (date_str, van.id, driver_id, "auto-assign"),
             )
             assigned.append(AssignedPair(
