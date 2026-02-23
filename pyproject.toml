@@ -5,5 +5,8 @@ description = "DSP Orchestrator – consolidates Van List, Daily Scale and Fleet
 requires-python = ">=3.10"
 # Zero external dependencies – stdlib only
 
+[project.optional-dependencies]
+dashboard = ["flask>=3.0"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

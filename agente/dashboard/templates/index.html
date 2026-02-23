@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente DSP Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-alt: #334155;
+  --border: #475569;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --primary: #3b82f6;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #06b6d4;
+  --purple: #a855f7;
+  --orange: #f97316;
+  --card-radius: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+a { color: var(--primary); }
+
+/* Header */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.header h1 { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.header-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.header input, .header select {
+  background: var(--surface-alt); border: 1px solid var(--border);
+  color: var(--text); padding: 6px 10px; border-radius: 4px; font-size: 13px;
+}
+.header label { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+.btn {
+  background: var(--primary); color: #fff; border: none; padding: 6px 14px;
+  border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500;
+}
+.btn:hover { opacity: 0.9; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-success { background: var(--success); }
+.btn-warning { background: var(--orange); }
+.source-dots { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+.dot {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+}
+.dot.ok { background: var(--success); }
+.dot.fail { background: var(--danger); }
+.source-label { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+.last-updated { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+/* Main */
+.container { max-width: 1440px; margin: 0 auto; padding: 20px 24px; }
+
+/* KPI Cards */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px; margin-bottom: 24px;
+}
+.kpi-card {
+  background: var(--surface); border-radius: var(--card-radius);
+  padding: 16px; text-align: center;
+  border-top: 3px solid var(--primary);
+}
+.kpi-card.success { border-top-color: var(--success); }
+.kpi-card.danger { border-top-color: var(--danger); }
+.kpi-card.warning { border-top-color: var(--warning); }
+.kpi-card.info { border-top-color: var(--info); }
+.kpi-card.purple { border-top-color: var(--purple); }
+.kpi-value { font-size: 32px; font-weight: 700; }
+.kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Charts row */
+.charts-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;
+}
+.chart-card {
+  background: var(--surface); border-radius: var(--card-radius); padding: 20px;
+}
+.chart-card h3 { font-size: 14px; margin-bottom: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.chart-wrap { position: relative; height: 260px; }
+
+/* Section */
+.section {
+  background: var(--surface); border-radius: var(--card-radius);
+  padding: 20px; margin-bottom: 16px;
+}
+.section h2 {
+  font-size: 16px; margin-bottom: 16px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.section-count {
+  font-size: 13px; color: var(--text-muted); font-weight: 400; margin-left: 8px;
+}
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 8px 12px; background: var(--surface-alt);
+  color: var(--text-muted); font-weight: 600; text-transform: uppercase;
+  font-size: 11px; letter-spacing: 0.5px; cursor: pointer; user-select: none;
+  white-space: nowrap;
+}
+th:hover { color: var(--text); }
+th.sorted-asc::after { content: " \25B2"; }
+th.sorted-desc::after { content: " \25BC"; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+tr:hover td { background: rgba(59,130,246,0.05); }
+tr.warn td { background: rgba(245,158,11,0.1); }
+tr.row-in td { background: rgba(34,197,94,0.04); }
+tr.row-inactive td { opacity: 0.5; }
+
+/* Conflicts */
+.conflict-filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.filter-btn {
+  background: var(--surface-alt); border: 1px solid var(--border);
+  color: var(--text-muted); padding: 4px 12px; border-radius: 16px;
+  cursor: pointer; font-size: 12px;
+}
+.filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.conflict-card {
+  background: var(--surface-alt); border-radius: 6px; padding: 12px 16px;
+  margin-bottom: 8px; border-left: 4px solid var(--border);
+}
+.conflict-card.CRITICAL { border-left-color: var(--danger); }
+.conflict-card.WARNING { border-left-color: var(--warning); }
+.conflict-card.INFO { border-left-color: var(--info); }
+.conflict-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.conflict-severity {
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+  text-transform: uppercase;
+}
+.conflict-severity.CRITICAL { background: var(--danger); color: #fff; }
+.conflict-severity.WARNING { background: var(--warning); color: #000; }
+.conflict-severity.INFO { background: var(--info); color: #000; }
+.conflict-category { font-size: 11px; color: var(--text-muted); }
+.conflict-entity { font-weight: 600; font-size: 13px; }
+.conflict-message { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+.conflict-resolution { font-size: 12px; color: var(--text-muted); font-style: italic; margin-top: 2px; }
+
+/* Unassigned two-col */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* Status badges */
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 600;
+}
+.badge-operational { background: rgba(34,197,94,0.2); color: var(--success); }
+.badge-vor { background: rgba(239,68,68,0.2); color: var(--danger); }
+.badge-grounded { background: rgba(245,158,11,0.2); color: var(--warning); }
+.badge-inactive { background: rgba(148,163,184,0.2); color: var(--text-muted); }
+.badge-in { background: rgba(34,197,94,0.2); color: var(--success); }
+.badge-off { background: rgba(239,68,68,0.2); color: var(--danger); }
+.badge-office { background: rgba(168,85,247,0.2); color: var(--purple); }
+.badge-other { background: rgba(148,163,184,0.2); color: var(--text-muted); }
+.badge-active { background: rgba(34,197,94,0.2); color: var(--success); }
+
+/* Banners */
+.loading { text-align: center; padding: 40px; color: var(--text-muted); }
+.error-banner {
+  background: rgba(239,68,68,0.15); border: 1px solid var(--danger);
+  color: var(--danger); padding: 12px 20px; border-radius: var(--card-radius);
+  margin-bottom: 16px;
+}
+.success-banner {
+  background: rgba(34,197,94,0.15); border: 1px solid var(--success);
+  color: var(--success); padding: 12px 20px; border-radius: var(--card-radius);
+  margin-bottom: 16px;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .charts-row { grid-template-columns: 1fr; }
+  .two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .header { padding: 10px 12px; }
+  .container { padding: 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- 1. Header Bar -->
+<div class="header">
+  <h1>Agente DSP</h1>
+  <div class="header-controls">
+    <input type="date" id="datePicker" title="Target date">
+    <label>VOR days <input type="number" id="vorDays" value="90" min="1" max="365" style="width:60px"></label>
+    <button class="btn" id="refreshBtn" onclick="fetchData()">Refresh</button>
+    <button class="btn btn-success" id="autoAssignBtn" onclick="runAutoAssign()">Auto-Assign</button>
+    <label><input type="checkbox" id="autoRefresh" checked> Auto (30s)</label>
+  </div>
+  <div class="source-dots" id="sourceDots"></div>
+  <span class="last-updated" id="lastUpdated"></span>
+</div>
+
+<div class="container">
+  <div id="errorBanner"></div>
+  <div id="successBanner"></div>
+
+  <!-- 2. KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card"><div class="kpi-value">-</div><div class="kpi-label">Total Vans</div></div>
+    <div class="kpi-card success"><div class="kpi-value">-</div><div class="kpi-label">Operational</div></div>
+    <div class="kpi-card danger"><div class="kpi-value">-</div><div class="kpi-label">VOR</div></div>
+    <div class="kpi-card info"><div class="kpi-value">-</div><div class="kpi-label">Drivers IN</div></div>
+    <div class="kpi-card purple"><div class="kpi-value">-</div><div class="kpi-label">Assignments</div></div>
+    <div class="kpi-card warning"><div class="kpi-value">-</div><div class="kpi-label">Conflicts</div></div>
+  </div>
+
+  <!-- 3 & 4. Charts -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Fleet Overview</h3>
+      <div class="chart-wrap"><canvas id="fleetDonut"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Driver Overview</h3>
+      <div class="chart-wrap"><canvas id="driverBar"></canvas></div>
+    </div>
+  </div>
+
+  <!-- All Drivers (Daily Scale) -->
+  <div class="section" id="allDriversSection">
+    <h2>Drivers &mdash; Daily Scale <span class="section-count" id="allDriverCount"></span></h2>
+    <div style="overflow-x:auto">
+      <table id="allDriversTable">
+        <thead>
+          <tr>
+            <th data-col="name">Name</th>
+            <th data-col="status">Status</th>
+            <th data-col="assigned_van">Assigned Van</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- All Vans (Van List) -->
+  <div class="section" id="allVansSection">
+    <h2>Vans &mdash; Van List <span class="section-count" id="allVanCount"></span></h2>
+    <div style="overflow-x:auto">
+      <table id="allVansTable">
+        <thead>
+          <tr>
+            <th data-col="code">Code</th>
+            <th data-col="description">Description</th>
+            <th data-col="operational_status">Status</th>
+            <th data-col="assigned_driver">Assigned Driver</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 5. Assignments Table -->
+  <div class="section" id="assignmentsSection">
+    <h2>Assignments <span class="section-count" id="assignCount"></span></h2>
+    <div style="overflow-x:auto">
+      <table id="assignTable">
+        <thead>
+          <tr>
+            <th data-col="van">Van</th>
+            <th data-col="driver">Driver</th>
+            <th data-col="source">Source</th>
+            <th data-col="van_status">Van Status</th>
+            <th data-col="driver_status">Driver Status</th>
+            <th data-col="warnings">Warnings</th>
+            <th data-col="notes">Notes</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 6. Conflicts Panel -->
+  <div class="section" id="conflictsSection">
+    <h2>Conflicts <span class="section-count" id="conflictCount"></span></h2>
+    <div class="conflict-filters" id="conflictFilters">
+      <button class="filter-btn active" data-filter="ALL">All</button>
+      <button class="filter-btn" data-filter="CRITICAL">Critical</button>
+      <button class="filter-btn" data-filter="WARNING">Warning</button>
+      <button class="filter-btn" data-filter="INFO">Info</button>
+      <select id="categoryFilter" style="background:var(--surface-alt);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:4px;font-size:12px">
+        <option value="ALL">All Categories</option>
+      </select>
+    </div>
+    <div id="conflictList"></div>
+  </div>
+
+  <!-- 7. Unassigned -->
+  <div class="section" id="unassignedSection">
+    <h2>Unassigned</h2>
+    <div class="two-col">
+      <div>
+        <h3 style="font-size:14px;color:var(--text-muted);margin-bottom:8px">Vans <span class="section-count" id="unassignedVanCount"></span></h3>
+        <table id="unassignedVansTable">
+          <thead><tr><th>Registration</th><th>Status</th><th>Reason</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="font-size:14px;color:var(--text-muted);margin-bottom:8px">Drivers <span class="section-count" id="unassignedDriverCount"></span></h3>
+        <table id="unassignedDriversTable">
+          <thead><tr><th>Name</th><th>Status</th><th>Reason</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Fleet Health (VOR) -->
+  <div class="section" id="fleetHealthSection" style="display:none">
+    <h2>Fleet Health &mdash; VOR Vehicles <span class="section-count" id="vorCount"></span></h2>
+    <div style="overflow-x:auto">
+      <table id="fleetHealthTable">
+        <thead>
+          <tr>
+            <th>Registration</th><th>Make</th><th>Model</th><th>Year</th>
+            <th>VOR Since</th><th>Work</th><th>Services</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 9. Preassignments -->
+  <div class="section" id="preassignSection" style="display:none">
+    <h2>Preassignments <span class="section-count" id="preassignCount"></span></h2>
+    <div style="overflow-x:auto">
+      <table id="preassignTable">
+        <thead>
+          <tr>
+            <th>Van</th><th>Driver</th><th>Van Status</th><th>Driver Status</th>
+            <th>Warnings</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const charts = {};
+let currentData = null;
+let activeSeverity = 'ALL';
+let activeCategory = 'ALL';
+let refreshTimer = null;
+let sortState = {};
+
+// Init
+(function init() {
+  fetch('/api/dates')
+    .then(r => r.json())
+    .then(d => {
+      const best = d.recommended || new Date().toISOString().split('T')[0];
+      document.getElementById('datePicker').value = best;
+      fetchData();
+    })
+    .catch(() => {
+      document.getElementById('datePicker').value = new Date().toISOString().split('T')[0];
+      fetchData();
+    });
+  fetchSources();
+  startAutoRefresh();
+
+  document.getElementById('autoRefresh').addEventListener('change', function() {
+    if (this.checked) startAutoRefresh(); else stopAutoRefresh();
+  });
+  document.getElementById('datePicker').addEventListener('change', fetchData);
+  document.getElementById('vorDays').addEventListener('change', fetchData);
+
+  document.getElementById('conflictFilters').addEventListener('click', function(e) {
+    if (e.target.classList.contains('filter-btn')) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      e.target.classList.add('active');
+      activeSeverity = e.target.dataset.filter;
+      renderConflicts(currentData.conflicts);
+    }
+  });
+  document.getElementById('categoryFilter').addEventListener('change', function() {
+    activeCategory = this.value;
+    renderConflicts(currentData.conflicts);
+  });
+
+  document.querySelectorAll('#assignTable th').forEach(th => {
+    th.addEventListener('click', () => sortTable('assignTable', th.dataset.col, currentData.assignments, renderAssignments));
+  });
+  document.querySelectorAll('#allDriversTable th').forEach(th => {
+    th.addEventListener('click', () => sortTable('allDriversTable', th.dataset.col, currentData.all_drivers || [], renderAllDrivers));
+  });
+  document.querySelectorAll('#allVansTable th').forEach(th => {
+    th.addEventListener('click', () => sortTable('allVansTable', th.dataset.col, currentData.all_vans || [], renderAllVans));
+  });
+})();
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  refreshTimer = setInterval(fetchData, 30000);
+}
+function stopAutoRefresh() {
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+}
+
+function fetchSources() {
+  fetch('/api/sources')
+    .then(r => r.json())
+    .then(sources => {
+      const el = document.getElementById('sourceDots');
+      el.innerHTML = sources.map(s =>
+        `<span class="source-label"><span class="dot ${s.ok ? 'ok' : 'fail'}"></span>${s.name.replace(/ (DB|JSON)/, '')}</span>`
+      ).join('');
+    })
+    .catch(() => {});
+}
+
+function fetchData() {
+  const dateVal = document.getElementById('datePicker').value;
+  const vorDays = document.getElementById('vorDays').value;
+  const params = new URLSearchParams();
+  if (dateVal) params.set('date', dateVal);
+  if (vorDays) params.set('vor_days', vorDays);
+
+  document.getElementById('refreshBtn').textContent = 'Loading...';
+  document.getElementById('errorBanner').innerHTML = '';
+
+  fetch('/api/consolidation?' + params)
+    .then(r => { if (!r.ok) throw r; return r.json(); })
+    .then(data => {
+      currentData = data;
+      renderAll(data);
+      document.getElementById('lastUpdated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+      document.getElementById('refreshBtn').textContent = 'Refresh';
+    })
+    .catch(err => {
+      document.getElementById('refreshBtn').textContent = 'Refresh';
+      if (err.json) {
+        err.json().then(body => {
+          document.getElementById('errorBanner').innerHTML =
+            `<div class="error-banner">Error: ${body.error || 'Unknown error'}</div>`;
+        });
+      } else {
+        document.getElementById('errorBanner').innerHTML =
+          `<div class="error-banner">Network error: ${err.message || 'Could not reach server'}</div>`;
+      }
+    });
+}
+
+// Auto-Assign
+function runAutoAssign() {
+  const dateVal = document.getElementById('datePicker').value;
+  const vorDays = document.getElementById('vorDays').value;
+  if (!dateVal) return;
+
+  if (!confirm(`Run auto-assign for ${dateVal}?\n\nThis will pair all IN drivers with available vans and write to the database.`)) return;
+
+  const btn = document.getElementById('autoAssignBtn');
+  btn.textContent = 'Assigning...';
+  btn.disabled = true;
+  document.getElementById('successBanner').innerHTML = '';
+  document.getElementById('errorBanner').innerHTML = '';
+
+  fetch('/api/auto-assign', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ date: dateVal, vor_days: parseInt(vorDays) || 90 }),
+  })
+    .then(r => { if (!r.ok) throw r; return r.json(); })
+    .then(result => {
+      btn.textContent = 'Auto-Assign';
+      btn.disabled = false;
+      document.getElementById('successBanner').innerHTML =
+        `<div class="success-banner">Auto-assign complete: ${result.total_assigned} drivers paired with vans (${result.total_in_drivers} IN drivers, ${result.total_available_vans} available vans` +
+        (result.auto_registered_count ? `, ${result.auto_registered_count} auto-registered` : '') + `)</div>`;
+      fetchData();
+    })
+    .catch(err => {
+      btn.textContent = 'Auto-Assign';
+      btn.disabled = false;
+      if (err.json) {
+        err.json().then(body => {
+          document.getElementById('errorBanner').innerHTML =
+            `<div class="error-banner">Auto-assign failed: ${body.error || 'Unknown error'}</div>`;
+        });
+      } else {
+        document.getElementById('errorBanner').innerHTML =
+          `<div class="error-banner">Auto-assign failed: ${err.message || 'Network error'}</div>`;
+      }
+    });
+}
+
+function renderAll(data) {
+  renderKPIs(data.stats);
+  renderFleetChart(data.stats);
+  renderDriverChart(data.stats);
+  renderAllDrivers(data.all_drivers || []);
+  renderAllVans(data.all_vans || []);
+  renderAssignments(data.assignments);
+  renderConflicts(data.conflicts);
+  renderUnassigned(data.unassigned_vans, data.unassigned_drivers);
+  renderFleetHealth(data.fleet_vehicles || []);
+  renderPreassignments(data.assignments);
+}
+
+// KPI Cards
+function renderKPIs(s) {
+  const totalConflicts = s.conflicts_critical + s.conflicts_warning + s.conflicts_info;
+  const values = [s.total_vans, s.vans_operational, s.vans_vor, s.drivers_in, s.assignments_accepted, totalConflicts];
+  document.querySelectorAll('.kpi-card .kpi-value').forEach((el, i) => {
+    el.textContent = values[i];
+  });
+}
+
+// Fleet Overview Chart
+function renderFleetChart(s) {
+  if (charts.fleet) charts.fleet.destroy();
+  const ctx = document.getElementById('fleetDonut').getContext('2d');
+  charts.fleet = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Operational', 'VOR', 'Grounded', 'Inactive'],
+      datasets: [{
+        data: [s.vans_operational, s.vans_vor, s.vans_grounded, s.vans_inactive],
+        backgroundColor: ['#22c55e', '#ef4444', '#f59e0b', '#64748b'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } }
+      }
+    }
+  });
+}
+
+// Driver Overview Chart
+function renderDriverChart(s) {
+  if (charts.driver) charts.driver.destroy();
+  const driversOther = s.total_drivers - s.drivers_in - s.drivers_off;
+  const ctx = document.getElementById('driverBar').getContext('2d');
+  charts.driver = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['IN', 'OFF', 'Other'],
+      datasets: [{
+        data: [s.drivers_in, s.drivers_off, driversOther],
+        backgroundColor: ['#22c55e', '#ef4444', '#64748b'],
+        borderRadius: 4, barThickness: 40
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+        y: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+      }
+    }
+  });
+}
+
+// All Drivers (Daily Scale)
+function renderAllDrivers(drivers) {
+  const inCount = drivers.filter(d => (d.status || '').toLowerCase() === 'in').length;
+  const assignedCount = drivers.filter(d => d.assigned_van).length;
+  document.getElementById('allDriverCount').textContent = `(${drivers.length} total, ${inCount} IN, ${assignedCount} assigned)`;
+  const tbody = document.querySelector('#allDriversTable tbody');
+  tbody.innerHTML = drivers.map(d => {
+    const sl = (d.status || '').toLowerCase();
+    const rowClass = sl === 'in' ? 'row-in' : '';
+    return `<tr class="${rowClass}">
+      <td><strong>${esc(d.name)}</strong></td>
+      <td>${driverScaleBadge(d.status)}</td>
+      <td>${d.assigned_van ? '<strong>' + esc(d.assigned_van) + '</strong>' : '<span style="color:var(--text-muted)">\u2014</span>'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="3" style="color:var(--text-muted)">No Daily Scale snapshot for this date</td></tr>';
+}
+
+// All Vans (Van List)
+function renderAllVans(vans) {
+  const activeCount = vans.filter(v => v.active).length;
+  const assignedCount = vans.filter(v => v.assigned_driver).length;
+  document.getElementById('allVanCount').textContent = `(${vans.length} total, ${activeCount} active, ${assignedCount} assigned)`;
+  const tbody = document.querySelector('#allVansTable tbody');
+  tbody.innerHTML = vans.map(v => {
+    const rowClass = !v.active ? 'row-inactive' : '';
+    return `<tr class="${rowClass}">
+      <td><strong>${esc(v.code)}</strong></td>
+      <td>${esc(v.description || '')}</td>
+      <td>${vanOpBadge(v.operational_status, v.active)}</td>
+      <td>${v.assigned_driver ? '<strong>' + esc(v.assigned_driver) + '</strong>' : '<span style="color:var(--text-muted)">\u2014</span>'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" style="color:var(--text-muted)">No van data</td></tr>';
+}
+
+// Assignments Table
+function renderAssignments(assignments) {
+  document.getElementById('assignCount').textContent = `(${assignments.length})`;
+  const tbody = document.querySelector('#assignTable tbody');
+  tbody.innerHTML = assignments.map(a => {
+    const hasWarn = a.warnings && a.warnings.length > 0;
+    return `<tr class="${hasWarn ? 'warn' : ''}">
+      <td><strong>${esc(a.van)}</strong></td>
+      <td>${esc(a.driver)}</td>
+      <td>${esc(a.source)}</td>
+      <td>${statusBadge(a.van_status)}</td>
+      <td>${statusBadge(a.driver_status)}</td>
+      <td>${hasWarn ? a.warnings.map(w => esc(w)).join('; ') : ''}</td>
+      <td>${esc(a.notes || '')}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" style="color:var(--text-muted)">No assignments for this date</td></tr>';
+}
+
+// Conflicts
+function renderConflicts(conflicts) {
+  const categories = [...new Set(conflicts.map(c => c.category))];
+  const catSelect = document.getElementById('categoryFilter');
+  const prevVal = catSelect.value;
+  catSelect.innerHTML = '<option value="ALL">All Categories</option>' +
+    categories.map(c => `<option value="${c}">${c}</option>`).join('');
+  catSelect.value = categories.includes(prevVal) ? prevVal : 'ALL';
+  activeCategory = catSelect.value;
+
+  const filtered = conflicts.filter(c => {
+    if (activeSeverity !== 'ALL' && c.severity !== activeSeverity) return false;
+    if (activeCategory !== 'ALL' && c.category !== activeCategory) return false;
+    return true;
+  });
+
+  document.getElementById('conflictCount').textContent = `(${filtered.length} of ${conflicts.length})`;
+  const list = document.getElementById('conflictList');
+  if (filtered.length === 0) {
+    list.innerHTML = '<p style="color:var(--text-muted);padding:12px">No conflicts match the current filter.</p>';
+    return;
+  }
+  list.innerHTML = filtered.map(c => `
+    <div class="conflict-card ${c.severity}">
+      <div class="conflict-header">
+        <span class="conflict-entity">${esc(c.entity)}</span>
+        <span>
+          <span class="conflict-category">${esc(c.category)}</span>
+          <span class="conflict-severity ${c.severity}">${c.severity}</span>
+        </span>
+      </div>
+      <div class="conflict-message">${esc(c.message)}</div>
+      <div class="conflict-resolution">${esc(c.resolution)}</div>
+    </div>
+  `).join('');
+}
+
+// Unassigned
+function renderUnassigned(vans, drivers) {
+  document.getElementById('unassignedVanCount').textContent = `(${vans.length})`;
+  document.getElementById('unassignedDriverCount').textContent = `(${drivers.length})`;
+
+  document.querySelector('#unassignedVansTable tbody').innerHTML = vans.map(v => `
+    <tr><td><strong>${esc(v.registration)}</strong></td><td>${statusBadge(v.status)}</td><td>${esc(v.reason)}</td></tr>
+  `).join('') || '<tr><td colspan="3" style="color:var(--text-muted)">None</td></tr>';
+
+  document.querySelector('#unassignedDriversTable tbody').innerHTML = drivers.map(d => `
+    <tr><td><strong>${esc(d.name)}</strong></td><td>${statusBadge(d.status)}</td><td>${esc(d.reason)}</td></tr>
+  `).join('') || '<tr><td colspan="3" style="color:var(--text-muted)">None</td></tr>';
+}
+
+// Fleet Health
+function renderFleetHealth(vehicles) {
+  const vorVehicles = vehicles.filter(v => v.is_vor);
+  const section = document.getElementById('fleetHealthSection');
+  if (vorVehicles.length === 0) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  document.getElementById('vorCount').textContent = `(${vorVehicles.length})`;
+  document.querySelector('#fleetHealthTable tbody').innerHTML = vorVehicles.map(v => `
+    <tr>
+      <td><strong>${esc(v.reg)}</strong></td>
+      <td>${esc(v.make || '')}</td>
+      <td>${esc(v.model || '')}</td>
+      <td>${esc(v.year || '')}</td>
+      <td>${esc(v.vor_since || '')}</td>
+      <td>${esc(v.vor_work || '')}</td>
+      <td>${v.total_services}</td>
+    </tr>
+  `).join('');
+}
+
+// Preassignments
+function renderPreassignments(assignments) {
+  const pre = assignments.filter(a => a.source === 'preassignment');
+  const section = document.getElementById('preassignSection');
+  if (pre.length === 0) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  document.getElementById('preassignCount').textContent = `(${pre.length})`;
+  document.querySelector('#preassignTable tbody').innerHTML = pre.map(a => `
+    <tr class="${a.warnings && a.warnings.length ? 'warn' : ''}">
+      <td><strong>${esc(a.van)}</strong></td>
+      <td>${esc(a.driver)}</td>
+      <td>${statusBadge(a.van_status)}</td>
+      <td>${statusBadge(a.driver_status)}</td>
+      <td>${a.warnings ? a.warnings.map(w => esc(w)).join('; ') : ''}</td>
+    </tr>
+  `).join('');
+}
+
+// Sorting (generic)
+function sortTable(tableId, col, dataArr, renderFn) {
+  const key = tableId + '_' + col;
+  const dir = sortState[key] === 'asc' ? 'desc' : 'asc';
+  sortState[key] = dir;
+
+  dataArr.sort((a, b) => {
+    let va = a[col] || '', vb = b[col] || '';
+    if (Array.isArray(va)) va = va.join(', ');
+    if (Array.isArray(vb)) vb = vb.join(', ');
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    if (va < vb) return dir === 'asc' ? -1 : 1;
+    if (va > vb) return dir === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  document.querySelectorAll(`#${tableId} th`).forEach(th => {
+    th.classList.remove('sorted-asc', 'sorted-desc');
+    if (th.dataset.col === col) th.classList.add(dir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+  });
+
+  renderFn(dataArr);
+}
+
+// Helpers
+function esc(s) {
+  if (s == null) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
+function statusBadge(status) {
+  if (!status) return '';
+  const s = status.toUpperCase();
+  let cls = '';
+  if (s === 'OPERATIONAL') cls = 'badge-operational';
+  else if (s === 'VOR_BLOCKED') cls = 'badge-vor';
+  else if (s === 'GROUNDED') cls = 'badge-grounded';
+  else if (s === 'INACTIVE' || s === 'FLEET_ONLY' || s === 'VANLIST_ONLY') cls = 'badge-inactive';
+  else if (s === 'AVAILABLE_IN') cls = 'badge-in';
+  else if (s === 'OFF') cls = 'badge-off';
+  return `<span class="badge ${cls}">${esc(status)}</span>`;
+}
+
+function driverScaleBadge(status) {
+  if (!status) return '';
+  const s = (status || '').toLowerCase();
+  let cls = 'badge-other';
+  if (s === 'in') cls = 'badge-in';
+  else if (s === 'off') cls = 'badge-off';
+  else if (s === 'office') cls = 'badge-office';
+  return `<span class="badge ${cls}">${esc(status)}</span>`;
+}
+
+function vanOpBadge(status, active) {
+  if (!active) return '<span class="badge badge-inactive">Inactive</span>';
+  if (!status) return '<span class="badge badge-active">Active</span>';
+  const s = status.toLowerCase();
+  if (s === 'grounded') return '<span class="badge badge-grounded">Grounded</span>';
+  return `<span class="badge badge-active">${esc(status)}</span>`;
+}
+</script>
+</body>
+</html>

@@ -65,6 +65,23 @@ def main() -> None:
         default=None,
         help=f"Output directory (default: {OUTPUT_DIR})",
     )
+    parser.add_argument(
+        "--dashboard",
+        action="store_true",
+        help="Launch web dashboard (requires flask)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=5000,
+        help="Dashboard port (default: 5000)",
+    )
+    parser.add_argument(
+        "--host",
+        type=str,
+        default="127.0.0.1",
+        help="Dashboard host (default: 127.0.0.1)",
+    )
 
     args = parser.parse_args()
 
@@ -75,6 +92,16 @@ def main() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%H:%M:%S",
     )
+
+    # Dashboard
+    if args.dashboard:
+        try:
+            from agente.dashboard.app import run_dashboard
+        except ImportError:
+            print('Flask required. Install: pip install "agente[dashboard]" or pip install flask')
+            sys.exit(1)
+        run_dashboard(host=args.host, port=args.port, debug=args.verbose)
+        return
 
     # Dry run
     if args.dry_run:
